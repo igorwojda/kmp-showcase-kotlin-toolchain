@@ -10,7 +10,7 @@ kotlinx-datetime = "0.8.0-0.6.x-compat"
 ktor = "3.6.2"
 
 # Allows you to use AndroidX/Kotlin ViewModels with SwiftUI
-kmpObservableViewModel = "1.1.0"
+kmpObservableViewModel = "1.1.1"
 
 flowmvi = "3.3.0-alpha03"
 
