@@ -15,21 +15,48 @@ concurrency:
 env:
   KOTLIN_CLI_NO_WELCOME_BANNER: 1
 
+permissions:
+  contents: read
+  pull-requests: read # Detect code changes reads the PR's file list
+
+# Caches go through .github/actions/main-cache: saved from main only, restored everywhere.
+# The toolchain cache holds the toolchain distribution, Maven dependencies and downloaded tools.
+# The build cache holds the project's build/ folder (compiled modules, the Kotlin framework, the Xcode build),
+# which the toolchain reuses for every module whose inputs didn't change.
 jobs:
+  # Docs-only PRs skip every job below (a job skipped with `if:` still passes its required check)
+  changes:
+    name: Detect code changes
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - id: diff
+        uses: igorwojda/gha-detect-code-changes@v1
+
   build-android:
     name: Build Android App
-    runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # Toolchain distribution, Maven dependencies and downloaded tools
       - name: Cache Kotlin Toolchain
-        uses: actions/cache@v6
+        uses: ./.github/actions/main-cache
         with:
           path: ~/.cache/JetBrains/Kotlin
           key: kotlin-android-${{ runner.os }}-${{ hashFiles('kotlin', 'libs.versions.toml', '**/module.yaml') }}
           restore-keys: kotlin-android-${{ runner.os }}-
+
+      - name: Cache build
+        uses: ./.github/actions/main-cache
+        with:
+          path: build
+          key: build-android-${{ runner.os }}-${{ hashFiles('**', '!.git/**', '!**/*.md') }}
+          restore-keys: build-android-${{ runner.os }}-
 
       - name: Build App
         run: ./kotlin build -m androidApp
@@ -42,7 +69,9 @@ jobs:
 
   build-ios:
     name: Build iOS App
-    runs-on: macos-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: macos-26
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -52,9 +81,8 @@ jobs:
         with:
           xcode-version: latest-stable
 
-      # Toolchain distribution, Maven dependencies and Kotlin/Native
       - name: Cache Kotlin Toolchain
-        uses: actions/cache@v6
+        uses: ./.github/actions/main-cache
         with:
           path: ~/Library/Caches/JetBrains/Kotlin
           key: kotlin-ios-${{ runner.os }}-${{ hashFiles('kotlin', 'libs.versions.toml', '**/module.yaml') }}
@@ -63,11 +91,18 @@ jobs:
       # Kotlin/Native LLVM and the stdlib/platform library caches it builds on the first link (several silent minutes).
       # The Kotlin/Native version comes from the toolchain version pinned in the wrapper.
       - name: Cache Kotlin/Native
-        uses: actions/cache@v6
+        uses: ./.github/actions/main-cache
         with:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ hashFiles('kotlin') }}
           restore-keys: konan-${{ runner.os }}-
+
+      - name: Cache build
+        uses: ./.github/actions/main-cache
+        with:
+          path: build
+          key: build-ios-${{ runner.os }}-${{ hashFiles('**', '!.git/**', '!**/*.md') }}
+          restore-keys: build-ios-${{ runner.os }}-
 
       # Simulator build: no signing needed
       - name: Build App
@@ -76,13 +111,15 @@ jobs:
 
   detekt:
     name: Detekt
-    runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
       - name: Cache Kotlin Toolchain
-        uses: actions/cache@v6
+        uses: ./.github/actions/main-cache
         with:
           path: ~/.cache/JetBrains/Kotlin
           key: kotlin-detekt-${{ runner.os }}-${{ hashFiles('kotlin', 'libs.versions.toml', '**/module.yaml') }}
@@ -100,13 +137,15 @@ jobs:
 
   ktlint:
     name: ktlint
-    runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
       - name: Cache Kotlin Toolchain
-        uses: actions/cache@v6
+        uses: ./.github/actions/main-cache
         with:
           path: ~/.cache/JetBrains/Kotlin
           key: kotlin-ktlint-${{ runner.os }}-${{ hashFiles('kotlin', 'libs.versions.toml', '**/module.yaml') }}
@@ -117,13 +156,15 @@ jobs:
 
   swiftlint:
     name: SwiftLint
-    runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
       - name: Cache Kotlin Toolchain
-        uses: actions/cache@v6
+        uses: ./.github/actions/main-cache
         with:
           path: ~/.cache/JetBrains/Kotlin
           key: kotlin-swiftlint-${{ runner.os }}-${{ hashFiles('kotlin', 'libs.versions.toml', '**/module.yaml') }}
