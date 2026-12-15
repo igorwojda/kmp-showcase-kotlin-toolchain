@@ -1,0 +1,20 @@
+name: Content file times
+description: >
+  Sets every tracked file's modification time from its git blob hash, so the same content always gets the same time.
+  A fresh checkout gives every file a new time, and the Kotlin toolchain compares sizes and times (not content) to
+  decide what is up to date, so without this a restored build/ folder is recompiled from scratch.
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        python3 - <<'PY'
+        import os, subprocess
+        entries = subprocess.run(["git", "ls-files", "-s", "-z"], capture_output=True, check=True).stdout.split(b"\0")
+        for entry in filter(None, entries):
+            meta, path = entry.split(b"\t", 1)
+            # 28 bits of the blob hash: a time between 2000 and 2008, different for different content
+            seconds = 946684800 + int(meta.split()[1][:7], 16)
+            os.utime(path, (seconds, seconds), follow_symlinks=False)
+        PY

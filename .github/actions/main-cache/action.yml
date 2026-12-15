@@ -8,7 +8,10 @@ inputs:
     description: Files and folders to cache (actions/cache `path`)
     required: true
   key:
-    description: Cache key, hashed from the inputs that decide the cached content
+    description: >
+      Cache key, hashed from the inputs that decide the cached content. The current month is appended, so files the
+      toolchain downloads on its own (a newer JDK patch, Android tools) are saved at least monthly instead of being
+      downloaded again behind an exact hit.
     required: true
   restore-keys:
     description: Key prefixes to fall back to when the key misses
@@ -18,17 +21,25 @@ inputs:
 runs:
   using: composite
   steps:
+    - id: month
+      shell: bash
+      run: echo "value=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+
     # Saves in its post step when the key missed and the job passed
     - if: github.ref == 'refs/heads/main'
       uses: actions/cache@v6
       with:
         path: ${{ inputs.path }}
-        key: ${{ inputs.key }}
-        restore-keys: ${{ inputs.restore-keys }}
+        key: ${{ inputs.key }}-${{ steps.month.outputs.value }}
+        restore-keys: |
+          ${{ inputs.key }}-
+          ${{ inputs.restore-keys }}
 
     - if: github.ref != 'refs/heads/main'
       uses: actions/cache/restore@v6
       with:
         path: ${{ inputs.path }}
-        key: ${{ inputs.key }}
-        restore-keys: ${{ inputs.restore-keys }}
+        key: ${{ inputs.key }}-${{ steps.month.outputs.value }}
+        restore-keys: |
+          ${{ inputs.key }}-
+          ${{ inputs.restore-keys }}

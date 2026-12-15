@@ -44,10 +44,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Set file times from content
+        uses: ./.github/actions/content-mtimes
+
       - name: Cache Kotlin Toolchain
         uses: ./.github/actions/main-cache
         with:
-          path: ~/.cache/JetBrains/Kotlin
+          # The toolchain builds the APK with Gradle (default Gradle home)
+          path: |
+            ~/.cache/JetBrains/Kotlin
+            ~/.gradle/wrapper/dists
+            ~/.gradle/caches
           key: kotlin-android-${{ runner.os }}-${{ hashFiles('kotlin', 'libs.versions.toml', '**/module.yaml') }}
           restore-keys: kotlin-android-${{ runner.os }}-
 
@@ -75,6 +82,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      - name: Set file times from content
+        uses: ./.github/actions/content-mtimes
 
       - name: Set up Xcode
         uses: maxim-lobanov/setup-xcode@v1
