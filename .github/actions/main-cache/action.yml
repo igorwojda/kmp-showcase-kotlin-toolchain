@@ -1,0 +1,45 @@
+name: Main cache
+description: >
+  actions/cache that saves from main only. Other branches (pull requests) restore main's entry but never save,
+  so they don't fill the 10 GB per-repo cache and evict main's entries.
+
+inputs:
+  path:
+    description: Files and folders to cache (actions/cache `path`)
+    required: true
+  key:
+    description: >
+      Cache key, hashed from the inputs that decide the cached content. The current month is appended, so files the
+      toolchain downloads on its own (a newer JDK patch, Android tools) are saved at least monthly instead of being
+      downloaded again behind an exact hit.
+    required: true
+  restore-keys:
+    description: Key prefixes to fall back to when the key misses
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - id: month
+      shell: bash
+      run: echo "value=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+
+    # Saves in its post step when the key missed and the job passed
+    - if: github.ref == 'refs/heads/main'
+      uses: actions/cache@v6
+      with:
+        path: ${{ inputs.path }}
+        key: ${{ inputs.key }}-${{ steps.month.outputs.value }}
+        restore-keys: |
+          ${{ inputs.key }}-
+          ${{ inputs.restore-keys }}
+
+    - if: github.ref != 'refs/heads/main'
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ inputs.path }}
+        key: ${{ inputs.key }}-${{ steps.month.outputs.value }}
+        restore-keys: |
+          ${{ inputs.key }}-
+          ${{ inputs.restore-keys }}

@@ -506,7 +506,13 @@ so each module enables the linters it needs in its `module.yaml` (`plugins:` blo
 The [Check](./.github/workflows/check.yml) GitHub Actions workflow runs on every pull request and on `main`:
 `Build Android App` (uploads the debug APK), `Build iOS App` (simulator), `Detekt` (uploads the report), `ktlint`
 and `SwiftLint`. Jobs need no JDK setup: the `./kotlin` wrapper provisions everything, cached with `actions/cache`
-(the iOS job also caches `~/.konan`: a cold Kotlin/Native link builds its caches silently for several minutes).
+(the iOS job also caches `~/.konan`: a cold Kotlin/Native link builds its caches silently for several minutes). The
+build jobs also cache the `build/` folder, so modules whose inputs didn't change aren't compiled again: the toolchain
+compares file sizes and times, so the jobs first set every file's time from its content
+([content-mtimes](./.github/actions/content-mtimes/action.yml)). The Android job also caches the Gradle home the
+toolchain uses to package the APK. Caches are saved from `main` only, under a key that also changes monthly
+([main-cache](./.github/actions/main-cache/action.yml)); pull requests restore them. Docs-only pull requests skip every
+job (`Detect code changes`).
 
 ## Debugging FlowMVI
 
